@@ -1,0 +1,1 @@
+ghcr.io/mkobycheva/ci-cd-catshop-labs@sha256:3a996dcad983745353ce5fda7b54ad3c1bf6eceb29f15a8136e383b6489110dc
