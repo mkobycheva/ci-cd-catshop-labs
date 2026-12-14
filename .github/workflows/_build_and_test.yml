@@ -21,10 +21,10 @@ jobs:
             working-directory: ${{ inputs.directory }} #default working directory
     steps:
         - uses: actions/checkout@v4
-        - uses: actions/setup-python@v5
+        - uses: ./.github/setup
           with:
-            python-version: ${{ inputs.python_ver }}
-        - run: pip install -r requirements.txt -r requirements-dev.txt
+            directory: ${{ inputs.directory }}
+            python_ver: ${{ inputs.python_ver }}
         - run: python -m pytest tests -q
   build:
     needs: test #after test
