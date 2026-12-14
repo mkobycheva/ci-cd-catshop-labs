@@ -25,6 +25,8 @@ jobs:
         defaults:
             run:
                 working-directory: lab-02 #default directory
+        permissions:
+            attestations: write
         steps:
             - uses: actions/checkout@v4 #'clone' repo
             - uses: docker/setup-buildx-action@v3 #install (set-up) builder
