@@ -1,7 +1,6 @@
 name: lab-02-ci
 
 on:
-    pull_request:
     push:
         branches: [lab-02]
 
@@ -40,13 +39,14 @@ jobs:
                 password: ${{ secrets.GITHUB_TOKEN }} #temporary token (given per workflow)
 
             - id: build
-              uses: docker/build-push-action@v6 #build the container
+              uses: docker/build-push-action@v6 #build the image
               with:
                 context: lab-02 
-                push: true #on push
+                push: true #send the image to the registry after build
                 tags: ${{ steps.name.outputs.image }}:${{ github.sha }}   #unique tag including commit sha
                 labels: org.opencontainers.image.revision=${{ github.sha }} #written inside the image
 
             - run: |
+                echo "${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}"
                 echo "published ${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}" \
                     >> "$GITHUB_STEP_SUMMARY"
