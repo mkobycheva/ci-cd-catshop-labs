@@ -2,18 +2,23 @@ name: setup
 description: Set-up python and requirements
 
 inputs:
-  directory:
+  directory: #working directory
     description: Working directory from which the tests are run
     required: true
-  python_ver:
+  python_ver: #version of python
     description: The exact python version for this project
     required: true
 runs:
-  using: composite 
+  using: composite #action type
   steps:
-    - uses: actions/setup-python@v5
+    - uses: actions/setup-python@v5 #python ver set-up is now a part of separate reusable func
       with:
-        python-version: ${{ inputs.python_ver }}
-    - run: pip install -r requirements.txt -r requirements-dev.txt
+        python-version: ${{ inputs.python_ver }} #version of python
+    - uses: actions/cache@v4 #action to save requirements.txt cache
+      with:
+        path: ~/.cache/pip # path to requirements.txt cache
+        key: pip-${{ runner.os }}-${{ inputs.python_ver }}-${{ hashFiles(format('{0}/requirements*.txt', inputs.directory)) }} #generating a unique hash: os + python ver + hash of path to req.txt
+        restore-keys: pip-${{ runner.os }}-${{ inputs.python_ver }}- #part of whole cache to restore the keys if anything
+    - run: pip install -r requirements.txt -r requirements-dev.txt #install req.txt
       working-directory: ${{ inputs.directory }} #default directory
       shell: bash

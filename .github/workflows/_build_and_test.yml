@@ -55,6 +55,8 @@ jobs:
             push: true #send the image to the registry after build
             tags: ${{ steps.name.outputs.image }}:${{ github.sha }}   #unique tag including commit sha
             labels: org.opencontainers.image.revision=${{ github.sha }} #written inside the image
+            cache-from: type=gha #taking build cache
+            cache-to: type=gha,mode=max #saving build cache
 
         - run: |
             echo "${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}"
