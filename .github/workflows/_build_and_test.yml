@@ -21,7 +21,7 @@ jobs:
             working-directory: ${{ inputs.directory }} #default working directory
     steps:
         - uses: actions/checkout@v4
-        - uses: ./.github/setup
+        - uses: ./.github/actions/setup
           with:
             directory: ${{ inputs.directory }}
             python_ver: ${{ inputs.python_ver }}
