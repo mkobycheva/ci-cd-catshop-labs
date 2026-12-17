@@ -1,0 +1,123 @@
+name: lab 5
+
+on:
+  push:
+    branches: [main]
+    paths: ["lab-05/**", ".github/workflows/lab-05.yml"]
+  pull_request:
+    paths: ["lab-05/**", ".github/workflows/lab-05.yml"]
+  workflow_dispatch:
+    inputs:
+      clear_space:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+concurrency:
+  group: lab-05-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  TF_INPUT: "0"
+  TF_CLI_ARGS_plan: "-parallelism=4"
+  TF_CLI_ARGS_apply: "-parallelism=4 -auto-approve"
+  TF_ACTION: ${{ github.event_name == 'pull_request' && 'plan' || 'apply' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: lab-05/app
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+
+  resolve:
+    needs: build
+    runs-on: ubuntu-24.04
+    outputs:
+      image: ${{ steps.pin.outputs.image }}
+    steps:
+      - id: pin
+        run: |
+          set -euo pipefail
+          digest=$(docker buildx imagetools inspect "$IMAGE:${{ github.sha }}" --format '{{json .Manifest.Digest}}' | tr -d '"')
+          echo "image=$IMAGE@$digest" >> "$GITHUB_OUTPUT"
+          echo "resolved $IMAGE@$digest"
+
+  edge:
+    needs: resolve
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_wrapper: false }
+      - id: cert
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-cert@v1
+        with: { signer: https://grizik.tech }
+      - if: inputs.clear_space #remove lab 4's containers that hold the port
+        run: docker rm -f $(docker ps -aq) || true
+      - id: state
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-state@v1
+        with:
+          login: ${{ steps.cert.outputs.login }}
+          state_name: lab-05-edge
+      - run: >-
+          terraform -chdir=lab-05/edge init
+          -backend-config="address=${{ steps.state.outputs.address }}"
+          -backend-config="lock_address=${{ steps.state.outputs.lock_address }}"
+          -backend-config="unlock_address=${{ steps.state.outputs.lock_address }}"
+      - run: terraform -chdir=lab-05/edge ${{ env.TF_ACTION }}
+
+  integration:
+    needs: [resolve, edge]
+    runs-on: ubuntu-24.04
+    environment:
+      name: integration
+      url: https://grizik.tech/${{ github.repository_owner }}/integration/
+    steps: &deploy
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_wrapper: false }
+      - id: cert
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-cert@v1
+        with: { signer: https://grizik.tech }
+      - id: state
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-state@v1
+        with:
+          login: ${{ steps.cert.outputs.login }}
+          state_name: lab-05-${{ github.job }}
+      - run: >-
+          terraform -chdir=lab-05/envs/${{ github.job }} init
+          -backend-config="address=${{ steps.state.outputs.address }}"
+          -backend-config="lock_address=${{ steps.state.outputs.lock_address }}"
+          -backend-config="unlock_address=${{ steps.state.outputs.lock_address }}"
+      - run: terraform -chdir=lab-05/envs/${{ github.job }} ${{ env.TF_ACTION }}
+        env:
+          TF_VAR_image: ${{ needs.resolve.outputs.image }}
+          TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+          TF_VAR_app_secret: ${{ secrets.APP_SECRET }}
+          TF_VAR_cat_greeting: ${{ vars.CAT_GREETING }}
+      - if: env.TF_ACTION == 'apply' #deployed AND answering before the next one may start
+        run: curl -fsS --retry 24 --retry-delay 5 --retry-all-errors https://grizik.tech/${{ github.repository_owner }}/${{ github.job }}/health
+
+  prod:
+    needs: [resolve, integration]
+    if: github.event_name != 'pull_request' #a PR never reaches prod
+    runs-on: ubuntu-24.04
+    environment:
+      name: prod
+      url: https://grizik.tech/${{ github.repository_owner }}/prod/
+    steps: *deploy
