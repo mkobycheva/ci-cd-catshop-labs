@@ -1,0 +1,37 @@
+name: _qa
+
+on:
+  workflow_call: #when called by workflow
+    inputs: #input params for jobs
+      image: #image to test, by digest (ghcr.io/...@sha256:...)
+        type: string
+        required: true
+      directory: #lab folder with qa/ and requirements
+        type: string
+        required: false
+        default: lab-03
+      python_ver: #version of python
+        type: string
+        required: false
+        default: "3.12"
+
+permissions:
+  contents: read #only read the repo; the package is public, no login needed
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest #vm
+    env:
+        QA_IMAGE: ${{ inputs.image }} #compose.qa.yaml reads it
+        QA_BASE_URL: http://localhost:8080 #test_smoke.py reads it
+    steps:
+        - uses: actions/checkout@v4 #'clone' repo: compose file, tests, action
+        - uses: ./.github/actions/setup #python + requests + pytest
+          with:
+            directory: ${{ inputs.directory }}
+            python_ver: ${{ inputs.python_ver }}
+        - run: docker pull "$QA_IMAGE" #pull the published image by digest
+        - run: docker compose -f ${{ inputs.directory }}/qa/compose.qa.yaml up -d --wait #start app + db, wait for healthchecks
+        - run: python -m pytest ${{ inputs.directory }}/qa -q #run the QA suite over HTTP
+        - if: always() #run even if the tests failed
+          run: docker compose -f ${{ inputs.directory }}/qa/compose.qa.yaml down -v #tear the stack down
