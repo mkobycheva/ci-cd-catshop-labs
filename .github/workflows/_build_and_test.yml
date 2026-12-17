@@ -20,9 +20,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
         run:
-            working-directory: ${{ inputs.directory }} #default working directory
+            working-directory: ${{ inputs.directory }}
     steps:
         - uses: actions/checkout@v4
+        - uses: actions/cache@v4 #pip download cache, so packages are not downloaded again
+          with:
+            path: ~/.cache/pip #where pip keeps downloaded packages
+            key: pip-${{ runner.os }}-${{ inputs.python_ver }}-${{ hashFiles(format('{0}/requirements*.txt', inputs.directory)) }} #os + python version + hash of the requirements files' content
+            restore-keys: pip-${{ runner.os }}-${{ inputs.python_ver }}- #fallback: newest cache with this prefix
         - uses: ./.github/actions/setup
           with:
             directory: ${{ inputs.directory }}
