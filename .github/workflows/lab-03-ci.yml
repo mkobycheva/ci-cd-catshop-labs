@@ -1,4 +1,4 @@
-name: main
+name: lab-03-ci
 on:
   push:
     branches: [lab-03]
@@ -12,6 +12,12 @@ jobs:
     with:
         directory: lab-03
         python_ver: "3.12"
+
+  qa:
+    needs: build_and_test
+    uses: ./.github/workflows/_qa.yml
+    with:
+      image: ${{ needs.build_and_test.outputs.ref }}
 
   output:
     needs: build_and_test
