@@ -12,6 +12,8 @@ on:
     outputs: #outputs of the build
       digest:
         value: ${{ jobs.build.outputs.digest }}
+      ref:
+        value: ${{ jobs.build.outputs.ref }}
 
 jobs:
   test:
@@ -31,6 +33,7 @@ jobs:
     runs-on: ubuntu-latest #vm
     outputs:  
       digest: ${{ steps.build.outputs.digest }} #set output values within a job to stream it the top
+      ref: ${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}
     defaults:
         run:
             working-directory: ${{ inputs.directory }} #default directory
