@@ -8,6 +8,15 @@ server {
         return 200 "ok\n";
     }
 
+    location ~ ^/(${join("|", envs)})/metrics/[0-9]+$ {
+        if ($http_x_forwarded_for) {
+            return 404;
+        }
+        set $upstream $1-proxy;
+        rewrite ^/[^/]+/(.*)$ /$1 break;
+        proxy_pass http://$upstream:80;
+    }
+
 %{ for env in envs ~}
     location /${env}/ {
         set $upstream ${env}-proxy;
