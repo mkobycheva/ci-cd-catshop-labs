@@ -14,11 +14,14 @@ sum by (env) (rate(app_errors_total{student="mkobycheva"}[5m]))
 sum by (env) (rate(app_requests_total{student="mkobycheva"}[5m]))
 ```
 
-Answer (<date, time>):
+Answer (2026-12-20, 11:13 Kyiv):
 
 ```text
-<paste the result: integration ..., prod ...>
+integration  0
+prod         0
 ```
+
+Zero in both: no 5xx in the last 5 minutes. My `/boom` requests were earlier than that window, and `app_errors_total` only moves on 5xx (a 404 stays a 404).
 
 ## 2. p95 latency, from the histogram
 
@@ -29,10 +32,11 @@ histogram_quantile(0.95,
   sum by (le, env) (rate(app_request_seconds_bucket{student="mkobycheva"}[5m])))
 ```
 
-Answer (<date, time>):
+Answer (2026-12-20, 11:14 Kyiv):
 
 ```text
-<paste the result: integration ... s, prod ... s>
+integration  0.0151 s  (about 15 ms)
+prod         0.0020 s  (about 2 ms)
 ```
 
 ## 3. My own: which routes each environment is actually serving
@@ -45,8 +49,11 @@ grader poke at, prod mostly only the scraper.
 sum by (env, route) (rate(app_requests_total{student="mkobycheva"}[5m]))
 ```
 
-Answer (<date, time>):
+Answer (2026-12-20, 11:15 Kyiv), requests per second:
 
 ```text
-<paste the result>
+integration  /metrics 0.067   /whoami 0.020   /visits 0.0069   /health 0.0033   /cats 0.0028   /ready 0   /version 0
+prod         /metrics 0.067   /health 0.0033  /visits 0        /whoami 0        /ready 0       /version 0
 ```
+
+`/metrics` is 0.067/s in both: that is the scraper itself, two copies once every 30 s (2/30). Everything else in integration is me and the grader; prod gets almost nothing but the scraper and health checks.
