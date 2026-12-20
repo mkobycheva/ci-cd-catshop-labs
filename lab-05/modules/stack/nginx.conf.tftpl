@@ -7,6 +7,12 @@ upstream app {
 server {
     listen 80;
 
+%{ for i, name in backends ~}
+    location = /metrics/${i} {
+        proxy_pass http://${name}:8080/metrics;
+    }
+%{ endfor ~}
+
     location / {
         proxy_pass http://app;
         proxy_set_header Host $host;
