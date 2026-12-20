@@ -1,0 +1,19 @@
+name: setup
+description: Set-up python and requirements
+
+inputs:
+  directory: #working directory
+    description: Working directory from which the tests are run
+    required: true
+  python_ver: #version of python
+    description: The exact python version for this project
+    required: true
+runs:
+  using: composite #action type
+  steps:
+    - uses: actions/setup-python@v5 #python ver set-up is now a part of separate reusable func
+      with:
+        python-version: ${{ inputs.python_ver }} #version of python
+    - run: pip install -r requirements.txt -r requirements-dev.txt #install req.txt
+      working-directory: ${{ inputs.directory }} #default directory
+      shell: bash
