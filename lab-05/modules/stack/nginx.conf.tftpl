@@ -13,6 +13,10 @@ server {
     }
 %{ endfor ~}
 
+    location = /metrics {
+        return 404;
+    }
+
     location / {
         proxy_pass http://app;
         proxy_set_header Host $host;
